@@ -24,6 +24,8 @@ Updates: `@downloadURL` / `@updateURL` point at the same raw GitHub file so your
 
 ## Google behavior
 
+**SERP** means *search engine results page* — the page of links Google shows after you run a search. The script sometimes inspects that page in the browser (not Google’s servers).
+
 ### Query operator
 
 **`-inurl:?tl=`** tells Google to avoid URLs whose path/query contain that pattern. It is not perfect (Google can still show other URLs), but avoid blunt patterns like **`-site:reddit.com/*?tl=ja`**, which people have reported **removes Reddit broadly**, not only translated URLs.
@@ -34,7 +36,7 @@ Updates: `@downloadURL` / `@updateURL` point at the same raw GitHub file so your
 |--------|------|
 | **Always filter** (toggle) | On every matched Google search page load, if `q` does not already contain `-inurl:?tl=`. |
 | **Explicit Reddit in `q`** | At `document-start`, if `q` mentions `reddit` or `site:reddit.com` and the exclusion is not already present. |
-| **SERP auto-refine** (toggle, on by default) | After results load: scans the main results area (`#rso` / `#search`) for links to `*.reddit.com` with a `tl=` parameter. If any are found and `q` still lacks the exclusion, the script **reloads the search once** with `-inurl:?tl=` appended. |
+| **SERP auto-refine** (toggle, on by default) | After the SERP loads in your tab: scans the main results area (`#rso` / `#search`) for links to `*.reddit.com` with a `tl=` parameter. If any are found and `q` still lacks the exclusion, the script **reloads the search once** with `-inurl:?tl=` appended. |
 
 Generic queries (e.g. “best projector” with no “reddit” in `q`) only get the filter when **SERP auto-refine** sees translated Reddit links in the visible results.
 
@@ -46,10 +48,16 @@ Generic queries (e.g. “best projector” with no “reddit” in `q`) only get
 
 ### On-page toggles
 
-A small fixed panel (bottom-right on Google search pages) lets you toggle:
+A **corner control** on Google search pages (bottom-right): a small **“NRT”** bubble opens the full panel. The first time you hit Google with the script installed, the panel opens **expanded** once so you can see the options; after that it stays **collapsed** to the bubble until you open it again. Your open/closed choice is remembered (`localStorage`).
+
+The panel lets you toggle:
 
 - **Always add `-inurl:?tl=`** — applies on the **next** search or reload.
 - **Auto-refine when results show translated Reddit links** — disables DOM scanning when off.
+
+Google may occasionally treat rapid or unusual activity (for example an extra reload after scanning the SERP) like automated traffic and show a challenge. That is a limitation of client-side refinement, not something the script can guarantee to avoid.
+
+To run the **one-time expanded intro** again, delete the `nrt_google_first_visit` key for `https://www.google.com` in your browser’s local storage (along with `nrt_google_panel_collapsed` if you want the default collapsed state afterward).
 
 ### Other Google domains / locales
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         No Reddit Translations
 // @namespace    https://github.com/NickMarcha
-// @version      1.0.0
+// @version      1.1.0
 // @description  Strip Reddit tl param; optionally harden Google searches against translated Reddit URLs
 // @author       NickMarcha
 // @license      MIT
@@ -23,6 +23,8 @@
   var EXCLUSION = '-inurl:?tl=';
   var LS_ALWAYS = 'nrt_google_always_filter';
   var LS_SERP = 'nrt_google_serp_auto';
+  var LS_FIRST_PANEL = 'nrt_google_first_visit';
+  var LS_PANEL_COLLAPSED = 'nrt_google_panel_collapsed';
   var SS_PREFIX = 'nrt_refined:';
 
   function redditHosts(hostname) {
@@ -271,17 +273,80 @@
     }
   }
 
+  function panelIsFirstVisit() {
+    try {
+      return localStorage.getItem(LS_FIRST_PANEL) === null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function panelMarkFirstVisitDone() {
+    try {
+      localStorage.setItem(LS_FIRST_PANEL, '1');
+    } catch (e) {}
+  }
+
+  function panelPrefersCollapsed() {
+    if (panelIsFirstVisit()) return false;
+    try {
+      var v = localStorage.getItem(LS_PANEL_COLLAPSED);
+      if (v === null) return true;
+      return v === '1';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function panelSetCollapsed(collapsed) {
+    try {
+      localStorage.setItem(LS_PANEL_COLLAPSED, collapsed ? '1' : '0');
+    } catch (e) {}
+  }
+
   function injectGoogleToggles() {
     if (!isGoogleSearchPage()) return;
     if (document.getElementById('nrt-panel')) return;
 
-    var panel = document.createElement('div');
-    panel.id = 'nrt-panel';
-    panel.setAttribute('aria-label', 'No Reddit Translations');
-    panel.style.cssText =
+    var shell = document.createElement('div');
+    shell.id = 'nrt-panel';
+    shell.setAttribute('aria-label', 'No Reddit Translations');
+    shell.style.cssText =
       'position:fixed;bottom:12px;right:12px;z-index:2147483646;font:12px/1.4 system-ui,sans-serif;' +
+      'display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:min(320px,calc(100vw - 24px));';
+
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.id = 'nrt-panel-chip';
+    chip.textContent = 'NRT';
+    chip.title = 'No Reddit Translations — click to open settings';
+    chip.setAttribute('aria-label', 'Open No Reddit Translations settings');
+    chip.style.cssText =
+      'cursor:pointer;border:1px solid #ccc;border-radius:999px;padding:6px 10px;font:inherit;font-weight:600;' +
+      'font-size:11px;letter-spacing:.02em;background:#fff;color:#111;box-shadow:0 2px 12px rgba(0,0,0,.12);';
+
+    var panel = document.createElement('div');
+    panel.id = 'nrt-panel-body';
+    panel.style.cssText =
       'background:#fff;color:#111;border:1px solid #ccc;border-radius:8px;padding:10px 12px;' +
-      'box-shadow:0 2px 12px rgba(0,0,0,.12);max-width:min(320px,calc(100vw - 24px));';
+      'box-shadow:0 2px 12px rgba(0,0,0,.12);width:100%;box-sizing:border-box;';
+
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;';
+    var title = document.createElement('div');
+    title.textContent = 'No Reddit Translations';
+    title.style.cssText = 'font-weight:600;';
+    var collapseBtn = document.createElement('button');
+    collapseBtn.type = 'button';
+    collapseBtn.textContent = '−';
+    collapseBtn.title = 'Collapse to corner bubble';
+    collapseBtn.setAttribute('aria-label', 'Collapse panel');
+    collapseBtn.style.cssText =
+      'cursor:pointer;border:1px solid #ddd;border-radius:6px;width:28px;height:28px;line-height:1;' +
+      'padding:0;font-size:18px;background:#fafafa;color:#333;flex-shrink:0;';
+    head.appendChild(title);
+    head.appendChild(collapseBtn);
+    panel.appendChild(head);
 
     function row(id, label, checked, onChange) {
       var w = document.createElement('label');
@@ -297,11 +362,6 @@
       w.appendChild(span);
       return w;
     }
-
-    var title = document.createElement('div');
-    title.textContent = 'No Reddit Translations';
-    title.style.cssText = 'font-weight:600;margin-bottom:4px;';
-    panel.appendChild(title);
 
     panel.appendChild(
       row(
@@ -330,8 +390,33 @@
     hint.textContent = 'Toggles apply on the next search or reload.';
     panel.appendChild(hint);
 
+    function applyCollapsed(collapsed) {
+      chip.style.display = collapsed ? 'block' : 'none';
+      panel.style.display = collapsed ? 'none' : 'block';
+    }
+
+    var collapsed = panelPrefersCollapsed();
+    applyCollapsed(collapsed);
+
+    chip.addEventListener('click', function () {
+      panelSetCollapsed(false);
+      applyCollapsed(false);
+    });
+
+    collapseBtn.addEventListener('click', function () {
+      panelSetCollapsed(true);
+      applyCollapsed(true);
+    });
+
+    shell.appendChild(panel);
+    shell.appendChild(chip);
+
+    if (panelIsFirstVisit()) {
+      panelMarkFirstVisitDone();
+    }
+
     function mount() {
-      if (document.body) document.body.appendChild(panel);
+      if (document.body) document.body.appendChild(shell);
       else setTimeout(mount, 0);
     }
     mount();
